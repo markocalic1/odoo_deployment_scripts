@@ -695,3 +695,7 @@ from the repository Odoo config, and verifies that data_dir is mounted.
 Ambiguous service/config layouts require an explicit restore env instead.
 The selected Docker repository is the local restore target. Passwords are
 not printed. Backup on a systemd server remains a separate command.
+
+## Online daily backups
+
+`odooctl daily-backup` adds separate PostgreSQL dumps, incremental Restic filestore snapshots, optional secondary-repository transfer and scoped retention without stopping Odoo. See [DAILY_BACKUP.md](DAILY_BACKUP.md). The supplied timer runs at 16:00 Europe/Zagreb after explicit installation and activation. Existing ZIP backups and deployment commands are unchanged.

@@ -18,6 +18,7 @@ Commands:
   modules <instance> <m1,m2>            Update modules on a DB (no deploy)
   remove <instance> [flags]             Remove instance service/config/env (optional DB/home/user deletion)
   backup <instance|env> [directory]     Create a database + filestore ZIP, print its path
+  daily-backup <instance|env> [--dry-run] Separate DB dump + incremental filestore backup
   restore <instance|env> <zip> [--replace] Restore locally using target env settings
   backup-restore <suffix>               Production -> staging sync (DB + filestore) wrapper
   backup-restore-env <suffix>           Create prod/staging env files for backup-restore
@@ -68,6 +69,12 @@ describe_command() {
             echo "remove: Remove one instance (service, config, deploy env)."
             echo "  Optional flags: --drop-db --delete-home --delete-user --delete-pg-user --dry-run --yes"
             echo "  Uses: /etc/odoo_deploy/<instance>.env"
+            ;;
+        daily-backup)
+            echo "daily-backup: Paired DB dump and incremental Restic filestore snapshot."
+            echo "  Uses instance env plus <instance>.daily.env; --dry-run validates without writes."
+            echo "  Requires initialized Restic repositories. Online backup; no service stop or restart."
+            echo "  See DAILY_BACKUP.md and systemd/odoo-daily-backup@.timer (16:00 Europe/Zagreb)."
             ;;
         backup|restore)
             echo "$1: Independent Odoo ZIP backup or local restore."
@@ -187,6 +194,9 @@ case "$COMMAND" in
     remove)
         run_root "$SCRIPT_DIR/odoo-remove-instance.sh" "$@"
         ;;
+    daily-backup)
+        run_root "$SCRIPT_DIR/odoo-daily-backup.sh" "$@"
+        ;;
     backup|restore)
         run_root "$SCRIPT_DIR/odoo-db-archive.sh" "$COMMAND" "$@"
         ;;
@@ -229,6 +239,7 @@ case "$COMMAND" in
         describe_command modules
         describe_command remove
         describe_command backup
+        describe_command daily-backup
         describe_command restore
         describe_command backup-restore
         describe_command neutralize
