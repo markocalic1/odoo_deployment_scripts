@@ -13,6 +13,7 @@ import re
 from contextlib import contextmanager
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import uuid
@@ -31,6 +32,32 @@ def positive(settings, name, default):
 
 def contains(parent, child):
     return parent == child or parent in child.parents
+
+
+def validate_config(path):
+    """Trust only private config files below non-replaceable directories.
+
+    Root invocation requires root-owned files. Direct unprivileged invocation
+    accepts that user's files for local development, never a different owner.
+    """
+    candidate = Path(path)
+    if '..' in candidate.parts:
+        raise BackupError('Configuration paths must not contain parent traversal')
+    candidate = candidate.absolute()
+    owner = os.geteuid()
+    for parent in reversed(candidate.parents):
+        info = parent.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, owner):
+            raise BackupError('Configuration directory has an untrusted owner or type')
+        writable = info.st_mode & 0o022
+        root_sticky = info.st_uid == 0 and info.st_mode & stat.S_ISVTX
+        if writable and not root_sticky:
+            raise BackupError('Configuration directory is writable by other users')
+    info = candidate.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != owner:
+        raise BackupError('Configuration must be a regular file owned by the effective user')
+    if stat.S_IMODE(info.st_mode) not in (0o400, 0o600):
+        raise BackupError('Configuration must be private and readable (0400 or 0600)')
 
 
 class Backup:
@@ -315,6 +342,9 @@ class Backup:
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == '--check-config':
+        validate_config(sys.argv[2])
+        return
     def interrupted(signum, frame):
         raise BackupError(f'Interrupted by signal {signum}')
     signal.signal(signal.SIGTERM, interrupted)
