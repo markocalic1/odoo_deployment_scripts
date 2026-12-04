@@ -442,10 +442,10 @@ if [ "$ACTION" = "update" ]; then
             -u "$MODULES" --stop-after-init >>"$LOG_FILE" 2>&1
         systemctl start "$SERVICE"
     fi
+else
+    log "[INFO] Restarting service: $SERVICE"
+    systemctl restart "$SERVICE"
 fi
-
-log "[INFO] Restarting service: $SERVICE"
-systemctl restart "$SERVICE"
 
 log "----------------------------------------"
 log " ODOO GIT UPDATE DONE [$INSTANCE_NAME]"
